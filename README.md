@@ -1,0 +1,1 @@
+# first cheat for cs2
