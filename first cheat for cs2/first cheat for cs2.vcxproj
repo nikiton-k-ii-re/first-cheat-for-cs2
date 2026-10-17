@@ -155,6 +155,8 @@
     <ClCompile Include="imgui\imgui_widgets.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\..\..\Desktop\cs2-dumper-main\output\client_dll.hpp" />
+    <ClInclude Include="..\..\..\..\Desktop\cs2-dumper-main\output\offsets.hpp" />
     <ClInclude Include="GetModuleBaseAddres.h" />
     <ClInclude Include="GetProccessId.h" />
     <ClInclude Include="GuiMain.h" />
