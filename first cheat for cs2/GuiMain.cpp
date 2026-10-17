@@ -20,5 +20,6 @@ void GuiMainDraw(){
 		ImGui::Checkbox("Esp", &esp);
 		ImGui::Checkbox("Aim", &aim);
 		ImGui::End();
+		// улучшим тут менюшку
 	}
 }
