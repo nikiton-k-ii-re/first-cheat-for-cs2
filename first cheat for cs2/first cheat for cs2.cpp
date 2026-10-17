@@ -54,7 +54,7 @@ int main() {
     RegisterClassExW(&wc);
 
     HWND hwnd = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+        WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
         wc.lpszClassName, L"Dear ImGui", WS_POPUP,
         0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN),
         nullptr, nullptr, wc.hInstance, nullptr
@@ -117,6 +117,15 @@ int main() {
         RenderUI();
 
         ImGui::Render();
+
+        // Меню открыто -> окно ест клики. Меню закрыто -> клики проходят насквозь.
+        LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        if (GuiIsMenuOpen()) {
+            exStyle &= ~static_cast<LONG_PTR>(WS_EX_TRANSPARENT);
+        } else {
+            exStyle |= WS_EX_TRANSPARENT;
+        }
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
 
         const float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
         g_context->OMSetRenderTargets(1, &g_rtv, nullptr);
