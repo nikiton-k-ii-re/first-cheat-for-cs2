@@ -34,9 +34,6 @@ void CleanupRenderTarget() {
 
 LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
-
-
-
     if (msg == WM_NCHITTEST && !GuiIsMenuOpen())
         return HTTRANSPARENT;
 
@@ -59,12 +56,8 @@ void RenderUI() {
     GuiMainDraw();
 }
 
-
-
 constexpr LONG_PTR OVERLAY_BASE_STYLE =
     WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
-
-
 
 void UpdateClickThrough(HWND hwnd) {
     const LONG_PTR want = OVERLAY_BASE_STYLE |
@@ -72,10 +65,7 @@ void UpdateClickThrough(HWND hwnd) {
 
     if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) == want) return;
 
-
-
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
-
 
     SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -83,7 +73,6 @@ void UpdateClickThrough(HWND hwnd) {
 
 int main() {
     SetConsoleOutputCP(CP_UTF8);
-
 
     std::cout << "[*] Waiting for cs2.exe..." << std::endl;
     DWORD pid = 0;
@@ -127,17 +116,12 @@ int main() {
                        nullptr, nullptr, nullptr, nullptr, L"ImGuiApp", nullptr };
     RegisterClassExW(&wc);
 
-
-
-
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT,
         wc.lpszClassName, L"Dear ImGui", WS_POPUP,
         gameOrigin.x, gameOrigin.y, overlayW, overlayH,
         nullptr, nullptr, wc.hInstance, nullptr
     );
-
-
 
     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
@@ -189,7 +173,6 @@ int main() {
         }
         if (!running) break;
 
-
         if (gameWindow && IsWindow(gameWindow)) {
             RECT r{};
             GetClientRect(gameWindow, &r);
@@ -208,8 +191,6 @@ int main() {
                              SWP_NOACTIVATE | SWP_SHOWWINDOW);
             }
         }
-
-
 
         UpdateClickThrough(hwnd);
 
@@ -246,3 +227,4 @@ int main() {
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
     return 0;
 }
+

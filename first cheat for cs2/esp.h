@@ -3,9 +3,6 @@
 #include <cstdint>
 #include <windows.h>
 
-
-
-
 namespace Esp
 {
 
@@ -23,13 +20,10 @@ namespace Esp
     bool IsEnabled();
     Status GetStatus();
 
-
-
     void Attach(HANDLE process, uintptr_t clientBase);
-
 
     void Draw();
 
-
     void Shutdown();
 }
+

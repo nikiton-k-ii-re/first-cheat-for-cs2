@@ -1,10 +1,8 @@
-
 #include "GetProccessId.h"
 
 #include <windows.h>
 #include <tlhelp32.h>
-#include <string.h> 
-
+#include <string.h>
 
 DWORD GetProcessIdByName(const wchar_t* processName) {
     DWORD processId = 0;
@@ -17,7 +15,7 @@ DWORD GetProcessIdByName(const wchar_t* processName) {
 
         if (Process32FirstW(snapshot, &processEntry)) {
             do {
-                
+
                 if (wcscmp(processEntry.szExeFile, processName) == 0) {
                     processId = processEntry.th32ProcessID;
                     break;
@@ -30,3 +28,4 @@ DWORD GetProcessIdByName(const wchar_t* processName) {
 
     return processId;
 }
+

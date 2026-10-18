@@ -2,10 +2,10 @@
 #include "esp.h"
 #include "imgui/imgui.h"
 #include <windows.h>
+#include "aim.hpp"
 
 static bool menu = false;
 static bool esp = false;
-static bool aim = false;
 
 void GuiMainDraw() {
     if (GetAsyncKeyState(VK_INSERT) & 1) {
@@ -17,10 +17,17 @@ void GuiMainDraw() {
         ImGui::SetNextWindowBgAlpha(0.85f);
 
         ImGui::Begin("n1kitoncheatcs2", nullptr,
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+            ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
 
         ImGui::Checkbox("Esp", &esp);
-        ImGui::Checkbox("Aim", &aim);
+        ImGui::Checkbox("AimBot Active", &CheatSettings::AimEnable);
+
+        if (CheatSettings::AimEnable)
+        {
+            ImGui::SliderFloat("Aim FOV", &CheatSettings::AimFov, 1.0f, 20.0f, "%.1f");
+            ImGui::SliderFloat("Aim Smooth", &CheatSettings::Smooth, 0.0f, 10.0f, "%.1f");
+            ImGui::Checkbox("Auto Shot", &CheatSettings::AutoShot);
+        }
 
         ImGui::Separator();
         Esp::Status st = Esp::GetStatus();
@@ -57,3 +64,4 @@ void GuiMainDraw() {
 bool GuiIsMenuOpen() {
     return menu;
 }
+

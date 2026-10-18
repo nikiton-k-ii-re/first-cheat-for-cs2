@@ -142,6 +142,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="aim.hpp" />
     <ClCompile Include="first cheat for cs2.cpp" />
     <ClCompile Include="esp.cpp" />
     <ClCompile Include="GetModuleBaseAddres.cpp" />

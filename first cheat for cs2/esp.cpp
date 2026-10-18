@@ -18,7 +18,6 @@
 namespace
 {
 
-
     namespace client       = cs2_dumper::offsets::client_dll;
     namespace EntitySystem = cs2_dumper::schemas::client_dll::C_BaseEntity;
     namespace Controller   = cs2_dumper::schemas::client_dll::CCSPlayerController;
@@ -68,9 +67,6 @@ namespace
         return Read<uintptr_t>(h, chunk + 0x70 * (index & 0x1FF));
     }
 
-
-
-
     std::string ReadCUtlString(HANDLE h, uintptr_t addr)
     {
         uintptr_t data = Read<uintptr_t>(h, addr);
@@ -82,7 +78,6 @@ namespace
 
         return std::string(buf);
     }
-
 
     bool ReadPlayer(HANDLE process, uintptr_t controller, uintptr_t entityList, CachedPlayer& out)
     {
@@ -97,7 +92,6 @@ namespace
 
         int health = Read<int>(process, pawn + EntitySystem::m_iHealth);
         if (health <= 0 || health > 100) return false;
-
 
         uintptr_t sceneNode = Read<uintptr_t>(process, pawn + EntitySystem::m_pGameSceneNode);
         if (!IsValidPtr(sceneNode)) return false;
@@ -293,3 +287,4 @@ namespace Esp
         G_ReadThread = std::thread(MemoryReadLoop, process, clientBase);
     }
 }
+
