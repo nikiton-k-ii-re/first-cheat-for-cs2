@@ -12,18 +12,18 @@ uintptr_t GetBaseAddress(DWORD processId, const wchar_t* moduleName) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
 
     if (snapshot != INVALID_HANDLE_VALUE) {
-        MODULEENTRY32 moduleEntry;
-        moduleEntry.dwSize = sizeof(MODULEENTRY32);
+        MODULEENTRY32W moduleEntry;
+        moduleEntry.dwSize = sizeof(MODULEENTRY32W);
 
         
-        if (Module32First(snapshot, &moduleEntry)) {
+        if (Module32FirstW(snapshot, &moduleEntry)) {
             do {
                 
                 if (wcscmp(moduleEntry.szModule, moduleName) == 0) {
                     moduleBaseAddress = reinterpret_cast<uintptr_t>(moduleEntry.modBaseAddr);
                     break; 
                 }
-            } while (Module32Next(snapshot, &moduleEntry));
+            } while (Module32NextW(snapshot, &moduleEntry));
         }
         CloseHandle(snapshot); 
     }

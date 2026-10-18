@@ -143,6 +143,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="first cheat for cs2.cpp" />
+    <ClCompile Include="esp.cpp" />
     <ClCompile Include="GetModuleBaseAddres.cpp" />
     <ClCompile Include="GetProccessId.cpp" />
     <ClCompile Include="GuiMain.cpp" />
@@ -155,6 +156,7 @@
     <ClCompile Include="imgui\imgui_widgets.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="esp.h" />
     <ClInclude Include="GetModuleBaseAddres.h" />
     <ClInclude Include="GetProccessId.h" />
     <ClInclude Include="GuiMain.h" />

@@ -1,9 +1,13 @@
-﻿#include "imgui.h"
+#include "imgui.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
 #include <d3d11.h>
 #include <dwmapi.h>
+#include <iostream>
 #include "GuiMain.h"
+#include "esp.h"
+#include "GetProccessId.h"
+#include "GetModuleBaseAddres.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "d3dcompiler.lib")
@@ -29,6 +33,13 @@ void CleanupRenderTarget() {
 }
 
 LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+
+
+
+
+    if (msg == WM_NCHITTEST && !GuiIsMenuOpen())
+        return HTTRANSPARENT;
+
     if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
         return true;
     if (msg == WM_SIZE && g_device && wParam != SIZE_MINIMIZED) {
@@ -48,19 +59,87 @@ void RenderUI() {
     GuiMainDraw();
 }
 
+
+
+constexpr LONG_PTR OVERLAY_BASE_STYLE =
+    WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
+
+
+
+void UpdateClickThrough(HWND hwnd) {
+    const LONG_PTR want = OVERLAY_BASE_STYLE |
+                          (GuiIsMenuOpen() ? 0 : WS_EX_TRANSPARENT);
+
+    if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) == want) return;
+
+
+
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+
+
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
 int main() {
+    SetConsoleOutputCP(CP_UTF8);
+
+
+    std::cout << "[*] Waiting for cs2.exe..." << std::endl;
+    DWORD pid = 0;
+    while (!pid) {
+        pid = GetProcessIdByName(L"cs2.exe");
+        Sleep(1000);
+    }
+    std::cout << "[+] cs2.exe found: " << pid << std::endl;
+
+    HANDLE process = OpenProcess(PROCESS_VM_READ, FALSE, pid);
+    if (!process) {
+        std::cout << "[!] OpenProcess failed" << std::endl;
+        return 1;
+    }
+
+    uintptr_t clientBase = GetBaseAddress(pid, L"client.dll");
+    if (!clientBase) {
+        std::cout << "[!] client.dll not found" << std::endl;
+        CloseHandle(process);
+        return 1;
+    }
+    std::cout << "[+] client.dll: 0x" << std::hex << clientBase << std::endl;
+    Esp::Attach(process, clientBase);
+
+    HWND gameWindow = FindWindowW(L"SDL_app", L"Counter-Strike 2");
+    if (!gameWindow) gameWindow = GetForegroundWindow();
+
+    RECT gameRect{};
+    GetClientRect(gameWindow, &gameRect);
+    POINT gameOrigin{ 0, 0 };
+    ClientToScreen(gameWindow, &gameOrigin);
+    int overlayW = gameRect.right - gameRect.left;
+    int overlayH = gameRect.bottom - gameRect.top;
+    if (overlayW <= 0 || overlayH <= 0) {
+        overlayW = GetSystemMetrics(SM_CXSCREEN);
+        overlayH = GetSystemMetrics(SM_CYSCREEN);
+        gameOrigin = POINT{ 0, 0 };
+    }
+
     WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0, 0, GetModuleHandleW(nullptr),
                        nullptr, nullptr, nullptr, nullptr, L"ImGuiApp", nullptr };
     RegisterClassExW(&wc);
 
+
+
+
     HWND hwnd = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT,
         wc.lpszClassName, L"Dear ImGui", WS_POPUP,
-        0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN),
+        gameOrigin.x, gameOrigin.y, overlayW, overlayH,
         nullptr, nullptr, wc.hInstance, nullptr
     );
 
-    SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 255, LWA_ALPHA);
+
+
+    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
     DXGI_SWAP_CHAIN_DESC sd = {};
     sd.BufferCount = 2;
@@ -110,6 +189,30 @@ int main() {
         }
         if (!running) break;
 
+
+        if (gameWindow && IsWindow(gameWindow)) {
+            RECT r{};
+            GetClientRect(gameWindow, &r);
+            POINT p{ 0, 0 };
+            ClientToScreen(gameWindow, &p);
+            int w = r.right - r.left;
+            int h = r.bottom - r.top;
+            if (w > 0 && h > 0) {
+                if (w != overlayW || h != overlayH) {
+                    overlayW = w;
+                    overlayH = h;
+                    g_swapChain->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0);
+                    CreateRenderTarget();
+                }
+                SetWindowPos(hwnd, HWND_TOPMOST, p.x, p.y, w, h,
+                             SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+        }
+
+
+
+        UpdateClickThrough(hwnd);
+
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
@@ -117,15 +220,6 @@ int main() {
         RenderUI();
 
         ImGui::Render();
-
-        // Меню открыто -> окно ест клики. Меню закрыто -> клики проходят насквозь.
-        LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        if (GuiIsMenuOpen()) {
-            exStyle &= ~static_cast<LONG_PTR>(WS_EX_TRANSPARENT);
-        } else {
-            exStyle |= WS_EX_TRANSPARENT;
-        }
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
 
         const float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
         g_context->OMSetRenderTargets(1, &g_rtv, nullptr);
@@ -136,6 +230,8 @@ int main() {
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
         g_swapChain->Present(1, 0);
     }
+
+    Esp::Shutdown();
 
     if (g_blendState) g_blendState->Release();
 

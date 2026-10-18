@@ -2,4 +2,4 @@
 #include <windows.h>
 #include <tlhelp32.h>
 
-DWORD GetProccesIdByName(const wchar_t* processName);
+DWORD GetProcessIdByName(const wchar_t* processName);
