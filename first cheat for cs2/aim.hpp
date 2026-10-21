@@ -4,163 +4,135 @@
 #include <windows.h>
 #include <vector>
 #include <iostream>
-
+#include "GetModuleBaseAddres.h"
+#include "GetProccessId.h"
 
 #include "offsets/offsets.hpp"
 #include "offsets/client_dll.hpp"
 
-struct Vector2 { float x, y; };
-struct Vector3 { float x, y, z; };
-struct Matrix4x4 { float m[4][4]; };
+inline DWORD pid = GetProcessIdByName(L"cs2.exe");
+inline HANDLE hProcess = nullptr;
+inline uintptr_t clientDll = GetBaseAddress(pid, L"client.dll");
 
-namespace CheatSettings {
-    inline bool CheatEnabled = true;
-    inline bool AimEnable = true;
-    inline bool AutoShot = false;
+struct QAngle {
+	float pitch;
+	float yaw;
+	float roll;
+};
 
-    inline float AimFov = 35.0f;       
-    inline float AimFovMin = 0.0f;
-    inline float Smooth = 3.0f;        
-    inline float Sensitivity = 1.25f;  
+struct Vector3 {
+	float x;
+	float y;
+	float z;
+};
+
+HANDLE GetProccessHandle(DWORD proccesspid) {
+	HANDLE hProccess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, proccesspid);
+	if (hProccess == INVALID_HANDLE_VALUE || hProccess == nullptr) {
+		return nullptr;
+	}
+	return hProccess;
 }
 
-inline int ScreenWidth = 1920;
-inline int ScreenHeight = 1080;
-inline bool HasTarget = false;
 
-namespace AimMath {
-    template<typename T>
-    inline T RPM(HANDLE proc, uintptr_t adr) {
-        T val{};
-        if (adr > 0x10000 && adr < 0x7FFFFFFFFFFF) {
-            ReadProcessMemory(proc, (LPCVOID)adr, &val, sizeof(T), nullptr);
-        }
-        return val;
-    }
 
-    inline uintptr_t GetEnt(HANDLE h, uintptr_t list, int idx) {
-        uintptr_t chunk = RPM<uintptr_t>(h, list + 8 * (idx >> 9) + 16);
-        return RPM<uintptr_t>(h, chunk + 0x70 * (idx & 0x1FF));
-    }
+uintptr_t GetdwLocalPlayerPawn() {
+	uintptr_t localPlayer = 0;
+	uintptr_t targetAddress = clientDll + cs2_dumper::offsets::client_dll::dwLocalPlayerPawn;
 
-   
-    inline bool W2S(const Vector3& wp, Vector2& sp, const Matrix4x4& mat, int w, int h) {
-        float depth = mat.m[3][0] * wp.x + mat.m[3][1] * wp.y + mat.m[3][2] * wp.z + mat.m[3][3];
-        if (depth < 0.001f) return false;
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &localPlayer, sizeof(localPlayer), nullptr);
+	return localPlayer;
+}
 
-        float x = mat.m[0][0] * wp.x + mat.m[0][1] * wp.y + mat.m[0][2] * wp.z + mat.m[0][3];
-        float y = mat.m[1][0] * wp.x + mat.m[1][1] * wp.y + mat.m[1][2] * wp.z + mat.m[1][3];
+uintptr_t GetdwEntityList() {
+	uintptr_t entityList = 0;
+	uintptr_t targetAddress = clientDll + cs2_dumper::offsets::client_dll::dwEntityList;
 
-        x /= depth;
-        y /= depth;
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &entityList, sizeof(entityList), nullptr);
+	return entityList;
+}
 
-        sp.x = (w / 2.f) + (x * w / 2.f);
-        sp.y = (h / 2.f) - (y * h / 2.f);
-        return true;
-    }
+QAngle GetViewAngles() {
+	QAngle currentAngles = { 0.0f, 0.0f, 0.0f };
+	uintptr_t targetAddress = clientDll + cs2_dumper::offsets::client_dll::dwViewAngles;
 
-    inline void UpdateAndExecute(HANDLE hProc, uintptr_t base) {
-        if (!CheatSettings::CheatEnabled || !CheatSettings::AimEnable) {
-            HasTarget = false;
-            return;
-        }
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &currentAngles, sizeof(QAngle), nullptr);
+	return currentAngles;
+}
 
-        using namespace cs2_dumper::offsets::client_dll;
-        using namespace cs2_dumper::schemas::client_dll;
 
-        uintptr_t entList = RPM<uintptr_t>(hProc, base + dwEntityList);
-        uintptr_t localCtrl = RPM<uintptr_t>(hProc, base + dwLocalPlayerController);
-        uintptr_t localPawn = GetEnt(hProc, entList, RPM<DWORD>(hProc, localCtrl + CCSPlayerController::m_hPlayerPawn) & 0x7FFF);
 
-        if (!localPawn || RPM<int>(hProc, localPawn + C_BaseEntity::m_iHealth) <= 0) {
-            HasTarget = false;
-            return;
-        }
+Vector3 Getm_vOldOrigin(uintptr_t playerPawn) {
+	Vector3 origin = { 0.0f, 0.0f, 0.0f };
+	uintptr_t targetAddress = playerPawn + cs2_dumper::schemas::client_dll::C_BasePlayerPawn::m_vOldOrigin;
 
-        int myTeam = RPM<int>(hProc, localPawn + C_BaseEntity::m_iTeamNum);
-        Matrix4x4 vMatrix = RPM<Matrix4x4>(hProc, base + dwViewMatrix);
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &origin, sizeof(Vector3), nullptr);
+	return origin;
+}
 
-        
-        uintptr_t punchSvc = RPM<uintptr_t>(hProc, localPawn + C_CSPlayerPawn::m_pAimPunchServices);
-        Vector2 punch = punchSvc ? RPM<Vector2>(hProc, punchSvc + CCSPlayer_AimPunchServices::m_predictableBaseAngle) : Vector2{ 0.f, 0.f };
+Vector3 Getm_vecViewOffset(uintptr_t playerPawn) {
+	Vector3 viewOffset = { 0.0f, 0.0f, 0.0f };
+	uintptr_t targetAddress = playerPawn + cs2_dumper::schemas::client_dll::C_BaseModelEntity::m_vecViewOffset;
 
-        float cx = ScreenWidth / 2.f;
-        float cy = ScreenHeight / 2.f;
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &viewOffset, sizeof(Vector3), nullptr);
+	return viewOffset;
+}
 
-        
-        float punchX = (punch.y * 2.0f) * (ScreenWidth / 90.f);
-        float punchY = (punch.x * 2.0f) * (ScreenHeight / 90.f);
+int Getm_iTeamNum(uintptr_t playerPawn) {
+	int teamNum = 0;
+	uintptr_t targetAddress = playerPawn + cs2_dumper::schemas::client_dll::C_BaseEntity::m_iTeamNum;
 
-        float bestDist = CheatSettings::AimFov;
-        Vector2 bestScreen = { 0.f, 0.f };
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &teamNum, sizeof(teamNum), nullptr);
+	return teamNum;
+}
 
-        for (int i = 1; i <= 64; i++) {
-            uintptr_t ctrl = GetEnt(hProc, entList, i);
-            uintptr_t pawn = GetEnt(hProc, entList, RPM<DWORD>(hProc, ctrl + CCSPlayerController::m_hPlayerPawn) & 0x7FFF);
+int Getm_iHealth(uintptr_t playerPawn) {
+	int health = 0;
+	uintptr_t targetAddress = playerPawn + cs2_dumper::schemas::client_dll::C_BaseEntity::m_iHealth;
 
-            if (!pawn || pawn == localPawn || RPM<int>(hProc, pawn + C_BaseEntity::m_iHealth) <= 0 || RPM<int>(hProc, pawn + C_BaseEntity::m_iTeamNum) == myTeam)
-                continue;
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &health, sizeof(health), nullptr);
+	return health;
+}
 
-            uintptr_t node = RPM<uintptr_t>(hProc, pawn + C_BaseEntity::m_pGameSceneNode);
-            Vector3 feet = RPM<Vector3>(hProc, node + CGameSceneNode::m_vecAbsOrigin);
+uint8_t Getm_lifeState(uintptr_t playerPawn) {
+	uint8_t lifeState = 0;
+	uintptr_t targetAddress = playerPawn + cs2_dumper::schemas::client_dll::C_BaseEntity::m_lifeState;
 
-            Vector3 headWorld = { feet.x, feet.y, feet.z + 65.f };
-            Vector2 headScreen;
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetAddress), &lifeState, sizeof(lifeState), nullptr);
+	return lifeState;
+}
 
-            if (W2S(headWorld, headScreen, vMatrix, ScreenWidth, ScreenHeight)) {
-               
-                float dx = headScreen.x - (cx - punchX);
-                float dy = headScreen.y - (cy + punchY);
-                float distToCrosshair = sqrtf(dx * dx + dy * dy);
 
-                if (distToCrosshair < bestDist && distToCrosshair > CheatSettings::AimFovMin) {
-                    bestDist = distToCrosshair;
-                    bestScreen = headScreen; 
-                }
-            }
-        }
 
-        
-        if (bestScreen.x != 0.f && bestScreen.y != 0.f) {
-            HasTarget = true;
 
-            
-            float deltaX = bestScreen.x - cx;
-            float deltaY = bestScreen.y - cy;
 
-            
-            float angleX = deltaX * (90.0f / ScreenWidth);
-            float angleY = deltaY * (90.0f / ScreenHeight);
+Vector3 GetEnemyHeadPosition(uintptr_t enemyPawn) {
+	Vector3 headPosition = { 0.0f, 0.0f, 0.0f };
 
-         
-            float m_yaw = 0.022f;
-            float mouseMoveX = angleX / (m_yaw * CheatSettings::Sensitivity);
-            float mouseMoveY = angleY / (m_yaw * CheatSettings::Sensitivity);
+	uintptr_t gameSceneNode = 0;
+	uintptr_t targetSceneNode = enemyPawn + cs2_dumper::schemas::client_dll::C_BaseEntity::m_pGameSceneNode;
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetSceneNode), &gameSceneNode, sizeof(gameSceneNode), nullptr);
+	if (!gameSceneNode) return headPosition;
 
-        
-            float smoothValue = CheatSettings::Smooth;
-            if (smoothValue < 1.0f) smoothValue = 1.0f;
-            mouseMoveX /= smoothValue;
-            mouseMoveY /= smoothValue;
+	uintptr_t boneArray = 0;
+	uintptr_t targetBoneArray = gameSceneNode + cs2_dumper::schemas::client_dll::CSkeletonInstance::m_modelState + 0x80;
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(targetBoneArray), &boneArray, sizeof(boneArray), nullptr);
+	if (!boneArray) return headPosition;
 
-            
-            int moveX = static_cast<int>(roundf(mouseMoveX));
-            int moveY = static_cast<int>(roundf(mouseMoveY));
+	ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(boneArray + (6 * 32)), &headPosition, sizeof(Vector3), nullptr);
 
-        
-            if (moveX != 0 || moveY != 0) {
-                mouse_event(MOUSEEVENTF_MOVE, moveX, moveY, 0, 0);
-            }
+	return headPosition;
+}
 
-            
-            if (CheatSettings::AutoShot) {
-                mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-                Sleep(15);
-                mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            }
-        }
-        else {
-            HasTarget = false;
-        }
-    }
+
+void WriteViewAngles(QAngle targetAngles) {
+	uintptr_t targetAddress = clientDll + cs2_dumper::offsets::client_dll::dwViewAngles;
+
+	WriteProcessMemory(
+		hProcess,
+		reinterpret_cast<LPVOID>(targetAddress),
+		&targetAngles,
+		sizeof(QAngle),
+		nullptr
+	);
 }

@@ -20,14 +20,9 @@ void GuiMainDraw() {
             ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
 
         ImGui::Checkbox("Esp", &esp);
-        ImGui::Checkbox("AimBot Active", &CheatSettings::AimEnable);
+       
 
-        if (CheatSettings::AimEnable)
-        {
-            ImGui::SliderFloat("Aim FOV", &CheatSettings::AimFov, 1.0f, 20.0f, "%.1f");
-            ImGui::SliderFloat("Aim Smooth", &CheatSettings::Smooth, 0.0f, 10.0f, "%.1f");
-            ImGui::Checkbox("Auto Shot", &CheatSettings::AutoShot);
-        }
+       
 
         ImGui::Separator();
         Esp::Status st = Esp::GetStatus();
@@ -35,7 +30,7 @@ void GuiMainDraw() {
         ImGui::Text("client:   0x%llX", (unsigned long long)st.clientBase);
         ImGui::Text("entities: 0x%llX", (unsigned long long)st.entityList);
         ImGui::Text("players:  %d", st.players);
-        ImGui::Text("viewmat:  %s", st.viewMatrixOk ? "ok" : "zero");
+        
         ImGui::Text("team:     %d", st.localTeam);
 
         ImGui::Separator();
