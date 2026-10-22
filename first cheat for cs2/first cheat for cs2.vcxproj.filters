@@ -63,9 +63,6 @@
     <ClCompile Include="esp.cpp">
       <Filter>Исходные файлы\functions</Filter>
     </ClCompile>
-    <ClCompile Include="aim.hpp">
-      <Filter>Исходные файлы\functions</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="imgui\imconfig.h">
